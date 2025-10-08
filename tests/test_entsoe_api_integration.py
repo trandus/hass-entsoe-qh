@@ -1,14 +1,15 @@
 import asyncio
 import os
-from datetime import datetime, timedelta
+import sys
+from datetime import datetime
+from pathlib import Path
 
 import pytest
 
-pytest.importorskip("aiohttp")
-pytest.importorskip("homeassistant", reason="Brak biblioteki Home Assistant")
-from aiohttp import ClientSession
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from custom_components.entsoe_qh.const import (
+from entsoe_qh_shared.api import EntsoeApiClient
+from entsoe_qh_shared.constants import (
     ATTR_PRICES_TODAY,
     ATTR_PRICES_TOMORROW,
     ATTR_RAW_PRICE,
@@ -18,38 +19,25 @@ from custom_components.entsoe_qh.const import (
     DEFAULT_IN_DOMAIN,
     DEFAULT_OUT_DOMAIN,
 )
-from custom_components.entsoe_qh.coordinator import EntsoeCoordinator
-
-
-class DummyHass:
-    def __init__(self, loop):
-        self.loop = loop
-
 
 @pytest.mark.integration
-@pytest.mark.asyncio
-async def test_entsoe_coordinator_real_api_returns_prices():
+def test_entsoe_api_client_real_api_returns_prices():
     security_token = os.getenv("ENTSOE_API_KEY")
     if security_token is None or security_token.strip() == "":
         pytest.skip("Brak ustawionego klucza ENTSOE_API_KEY")
 
-    hass = DummyHass(asyncio.get_running_loop())
+    client = EntsoeApiClient(
+        session=None,
+        security_token=security_token,
+        in_domain=DEFAULT_IN_DOMAIN,
+        out_domain=DEFAULT_OUT_DOMAIN,
+        currency=DEFAULT_CURRENCY,
+        energy_unit=DEFAULT_ENERGY_UNIT,
+        vat=0.0,
+        currency_rate=1.0,
+    )
 
-    async with ClientSession() as session:
-        coordinator = EntsoeCoordinator(
-            hass,
-            session,
-            security_token,
-            DEFAULT_IN_DOMAIN,
-            DEFAULT_OUT_DOMAIN,
-            DEFAULT_CURRENCY,
-            DEFAULT_ENERGY_UNIT,
-            vat=0.0,
-            currency_rate=1.0,
-            update_interval=timedelta(minutes=15),
-        )
-
-        data = await coordinator._async_update_data()
+    data = asyncio.run(client.get_converted_prices())
 
     assert data["unit"] == f"{DEFAULT_CURRENCY}/{DEFAULT_ENERGY_UNIT}"
     assert ATTR_UPDATED_AT in data
