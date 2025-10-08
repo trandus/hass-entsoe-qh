@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 pytest.importorskip("aiohttp")
+pytest.importorskip("homeassistant", reason="Brak biblioteki Home Assistant")
 from aiohttp import ClientSession
 
 from custom_components.entsoe_qh.const import (
