@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import calendar
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -8,7 +9,7 @@ from typing import Any
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import xml.etree.ElementTree as ET
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 try:  # pragma: no cover - opcjonalne importowanie dla środowiska Home Assistant
     from aiohttp import ClientError, ClientSession
@@ -39,7 +40,10 @@ class PricePoint:
 
 
 class EntsoeApiClient:
-    ENTSOE_TIMEZONE = ZoneInfo("Europe/Brussels")
+    try:
+        ENTSOE_TIMEZONE = ZoneInfo("Europe/Brussels")
+    except ZoneInfoNotFoundError:
+        ENTSOE_TIMEZONE = None
 
     def __init__(
         self,
@@ -101,7 +105,7 @@ class EntsoeApiClient:
         return text
 
     def _period_range(self, now: datetime | None) -> tuple[str, str]:
-        current = self._ensure_utc(now).astimezone(self.ENTSOE_TIMEZONE)
+        current = self._to_entsoe_timezone(self._ensure_utc(now))
         start_dt = current.replace(hour=0, minute=0, second=0, microsecond=0)
         end_dt = start_dt + timedelta(days=2)
         return start_dt.strftime("%Y%m%d%H%M"), end_dt.strftime("%Y%m%d%H%M")
@@ -264,3 +268,35 @@ class EntsoeApiClient:
         if parsed.tzinfo is None:
             return parsed.replace(tzinfo=timezone.utc)
         return parsed.astimezone(timezone.utc)
+
+    def _to_entsoe_timezone(self, value: datetime) -> datetime:
+        timezone_info = self.ENTSOE_TIMEZONE
+        if timezone_info is not None:
+            return value.astimezone(timezone_info)
+        manual_timezone = timezone(
+            self._brussels_offset_for(value),
+            name=self._brussels_tz_name(value),
+        )
+        return value.astimezone(manual_timezone)
+
+    @staticmethod
+    def _brussels_offset_for(value: datetime) -> timedelta:
+        reference = value.astimezone(timezone.utc)
+        year = reference.year
+        dst_start = EntsoeApiClient._last_sunday_utc(year, 3)
+        dst_end = EntsoeApiClient._last_sunday_utc(year, 10)
+        if dst_start <= reference < dst_end:
+            return timedelta(hours=2)
+        return timedelta(hours=1)
+
+    @staticmethod
+    def _brussels_tz_name(value: datetime) -> str:
+        return "CEST" if EntsoeApiClient._brussels_offset_for(value) == timedelta(hours=2) else "CET"
+
+    @staticmethod
+    def _last_sunday_utc(year: int, month: int) -> datetime:
+        last_day = calendar.monthrange(year, month)[1]
+        candidate = datetime(year, month, last_day, 1, tzinfo=timezone.utc)
+        while candidate.weekday() != 6:
+            candidate -= timedelta(days=1)
+        return candidate
