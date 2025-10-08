@@ -125,23 +125,32 @@ class EntsoeApiClient:
         except ET.ParseError as err:
             raise EntsoeApiError(f"Nieprawidłowa odpowiedź XML: {err}") from err
 
-        namespace = {
-            "ns": "urn:iec62325.351:tc57wg16:451-3:publicationdocument:7:0"
-        }
+        namespace_uri = self._detect_namespace(root.tag)
+        namespace = {"ns": namespace_uri} if namespace_uri is not None else {}
+        prefix = "ns:" if namespace else ""
         points: list[PricePoint] = []
 
-        for series in root.findall(".//ns:TimeSeries", namespace):
-            for period in series.findall("ns:Period", namespace):
-                start_text = period.findtext("ns:timeInterval/ns:start", namespaces=namespace)
-                resolution = period.findtext("ns:resolution", namespaces=namespace)
-                if start_text is None or resolution != "PT15M":
+        for series in root.findall(f".//{prefix}TimeSeries", namespace):
+            for period in series.findall(f"{prefix}Period", namespace):
+                start_text = period.findtext(
+                    f"{prefix}timeInterval/{prefix}start", namespaces=namespace
+                )
+                resolution_text = period.findtext(
+                    f"{prefix}resolution", namespaces=namespace
+                )
+                resolution_minutes = self._resolution_to_minutes(resolution_text)
+                if start_text is None or resolution_minutes is None:
                     continue
                 start_time = self._parse_datetime(start_text)
                 if start_time is None:
                     continue
-                for point in period.findall("ns:Point", namespace):
-                    position_text = point.findtext("ns:position", namespaces=namespace)
-                    price_text = point.findtext("ns:price.amount", namespaces=namespace)
+                for point in period.findall(f"{prefix}Point", namespace):
+                    position_text = point.findtext(
+                        f"{prefix}position", namespaces=namespace
+                    )
+                    price_text = point.findtext(
+                        f"{prefix}price.amount", namespaces=namespace
+                    )
                     if position_text is None or price_text is None:
                         continue
                     try:
@@ -149,11 +158,35 @@ class EntsoeApiClient:
                         price = Decimal(price_text)
                     except (ValueError, InvalidOperation):
                         continue
-                    timestamp = start_time + timedelta(minutes=15 * (position - 1))
+                    timestamp = start_time + timedelta(
+                        minutes=resolution_minutes * (position - 1)
+                    )
                     points.append(PricePoint(timestamp=timestamp, price_eur_mwh=price))
 
         points.sort(key=lambda item: item.timestamp)
         return points
+
+    @staticmethod
+    def _detect_namespace(tag: str) -> str | None:
+        if tag.startswith("{") and "}" in tag:
+            closing_index = tag.find("}")
+            return tag[1:closing_index]
+        return None
+
+    @staticmethod
+    def _resolution_to_minutes(value: str | None) -> int | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        mapping = {
+            "PT15M": 15,
+            "PT30M": 30,
+            "PT60M": 60,
+            "PT1H": 60,
+        }
+        if normalized in mapping:
+            return mapping[normalized]
+        return None
 
     def _convert_prices(
         self,
