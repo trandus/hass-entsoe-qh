@@ -2,7 +2,7 @@
 
 Integracja HACS dla Home Assistanta zapewniająca odczyt cen energii elektrycznej z API ENTSO-E w rozdzielczości kwartogodzinnej.
 
-**Aktualna wersja:** 0.1.5
+**Aktualna wersja:** 0.2.0
 
 ## Funkcje
 
