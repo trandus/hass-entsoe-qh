@@ -50,7 +50,8 @@ class EntsoeApiClient:
         self,
         session: ClientSession | None,
         security_token: str,
-        domain: str,
+        in_domain: str,
+        out_domain: str,
         currency: str,
         energy_unit: str,
         vat: float,
@@ -58,7 +59,8 @@ class EntsoeApiClient:
     ) -> None:
         self.session = session
         self.security_token = security_token
-        self.domain = domain
+        self.in_domain = in_domain
+        self.out_domain = out_domain
         self.currency = currency
         self.energy_unit = energy_unit
         self.vat = vat
@@ -76,8 +78,8 @@ class EntsoeApiClient:
         params = {
             "securityToken": self.security_token,
             "documentType": "A44",
-            "in_Domain": self.domain,
-            "out_Domain": self.domain,
+            "in_Domain": self.in_domain,
+            "out_Domain": self.out_domain,
             "periodStart": start,
             "periodEnd": end,
         }

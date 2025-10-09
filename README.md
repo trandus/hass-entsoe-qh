@@ -28,6 +28,9 @@ Integracja HACS dla Home Assistanta zapewniająca odczyt cen energii elektryczne
 | ---- | ---- |
 | Token API | Klucz bezpieczeństwa uzyskany w portalu ENTSO-E. |
 | Obszar (kraj i taryfa) | Wybierz strefę ENTSO-E z listy rozwijanej. Domyślnie `10YPL-AREA-----S` dla Polski. |
+| Skonfiguruj osobne obszary wejścia/wyjścia | Zaznacz, aby odblokować niezależną konfigurację obszarów wejściowego oraz wyjściowego. |
+| Obszar wejściowy | Dostępny po zaznaczeniu opcji zaawansowanej. Pozwala wskazać osobny obszar wejściowy. |
+| Obszar wyjściowy | Dostępny po zaznaczeniu opcji zaawansowanej. Pozwala wskazać osobny obszar wyjściowy. |
 | Waluta ceny | EUR lub PLN. |
 | Jednostka energii | kWh lub MWh. |
 | Kurs waluty względem EUR | Wymagany, jeśli wybrano walutę inną niż EUR. |

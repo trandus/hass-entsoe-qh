@@ -7,6 +7,9 @@
         "data": {
           "security_token": "Token API",
           "domain": "Obszar (kraj i taryfa)",
+          "use_separate_domains": "Skonfiguruj osobne obszary wejścia/wyjścia",
+          "in_domain": "Obszar wejściowy",
+          "out_domain": "Obszar wyjściowy",
           "currency": "Waluta ceny",
           "energy_unit": "Jednostka energii",
           "currency_rate": "Kurs waluty względem EUR",
@@ -19,6 +22,9 @@
         "data": {
           "security_token": "Token API",
           "domain": "Obszar (kraj i taryfa)",
+          "use_separate_domains": "Skonfiguruj osobne obszary wejścia/wyjścia",
+          "in_domain": "Obszar wejściowy",
+          "out_domain": "Obszar wyjściowy",
           "currency": "Waluta ceny",
           "energy_unit": "Jednostka energii",
           "currency_rate": "Kurs waluty względem EUR",
