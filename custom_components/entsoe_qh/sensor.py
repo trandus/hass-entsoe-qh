@@ -95,8 +95,6 @@ class EntsoePriceSensor(CoordinatorEntity[EntsoeCoordinator], SensorEntity):
             ATTR_PRICES_TODAY: self._format_prices(data.get(ATTR_PRICES_TODAY, [])),
             ATTR_PRICES_TOMORROW: self._format_prices(data.get(ATTR_PRICES_TOMORROW, [])),
         }
-        if data.get("prices") is not None:
-            attributes["prices"] = self._format_prices(data["prices"])
         return attributes
 
     def _format_prices(self, prices: list[dict[str, Any]]) -> list[dict[str, Any]]:
