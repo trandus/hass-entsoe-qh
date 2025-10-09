@@ -6,8 +6,7 @@
         "description": "Skonfiguruj integrację z API ENTSO-E.",
         "data": {
           "security_token": "Token API",
-          "in_domain": "Kod obszaru (wejście)",
-          "out_domain": "Kod obszaru (wyjście)",
+          "domain": "Obszar (kraj i taryfa)",
           "currency": "Waluta ceny",
           "energy_unit": "Jednostka energii",
           "currency_rate": "Kurs waluty względem EUR",
@@ -19,8 +18,7 @@
         "description": "Aktualizuj ustawienia integracji.",
         "data": {
           "security_token": "Token API",
-          "in_domain": "Kod obszaru (wejście)",
-          "out_domain": "Kod obszaru (wyjście)",
+          "domain": "Obszar (kraj i taryfa)",
           "currency": "Waluta ceny",
           "energy_unit": "Jednostka energii",
           "currency_rate": "Kurs waluty względem EUR",
