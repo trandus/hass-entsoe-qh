@@ -2,9 +2,9 @@
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
 
-Home Assistant integration distributed through HACS that retrieves quarter-hour electricity prices from the ENTSO-E API.
+Home Assistant integration distributed through HACS that retrieves electricity prices from the ENTSO-E API in the finest resolution available for your bidding zone.
 
-**Current version:** 0.4.12
+**Current version:** 0.4.13
 
 ## Features
 

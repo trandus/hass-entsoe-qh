@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.13 - 2025-10-20
+
+- Updated the README so it tells you the integration delivers whichever ENTSO-E resolution your area publishes, not just quarter-hour prices.
+
 ## 0.4.12 - 2025-10-19
 
 - Clarified the README so it mirrors how the integration really works, covering the A44 download window, hourly averaging, and the sensor attributes you can use in dashboards.
