@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.9 - 2025-10-16
+
+- Price sensor names now spell out their resolution (15 min, 30 min, 1h) so you can instantly pick the right entity.
+- Refreshed the Lovelace chart examples to match the updated entity IDs and highlight the available resolutions.
+
 ## 0.4.8 - 2025-10-15
 
 - Added ready-to-use Lovelace chart examples so you can visualise the ENTSO-E prices without manual tweaking.

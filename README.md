@@ -4,7 +4,7 @@
 
 Home Assistant integration distributed through HACS that retrieves quarter-hour electricity prices from the ENTSO-E API.
 
-**Current version:** 0.4.8
+**Current version:** 0.4.9
 
 ## Features
 
@@ -36,9 +36,21 @@ Home Assistant integration distributed through HACS that retrieves quarter-hour 
 | Exchange rate versus EUR | Required when using a currency other than EUR. |
 | VAT rate (%) | Optional VAT percentage added to the calculated price. |
 
+## Entities
+
+The integration creates a dedicated sensor for each price resolution returned by ENTSO-E. The names now highlight the time span they represent so that it is easier to spot the right entity when building dashboards.
+
+| Resolution | Entity name (English UI) | Default entity ID (English UI) |
+| ---------- | ------------------------ | ------------------------------ |
+| 15 minutes | Energy price (15 min)    | `sensor.entsoe_e_energy_prices_energy_price_15_min` |
+| 30 minutes | Energy price (30 min)    | `sensor.entsoe_e_energy_prices_energy_price_30_min` |
+| 1 hour     | Energy price (1h)        | `sensor.entsoe_e_energy_prices_energy_price_1h` |
+
+> ℹ️ When Home Assistant runs in Polish, the device name becomes `ENTSO-E Ceny energii`, so the entity IDs start with `sensor.entso_e_ceny_energii_…`. Adjust the examples below to match the entity IDs shown in your instance.
+
 ## Price charts
 
-You can visualise the ENTSO-E price sensors in Home Assistant dashboards by using Lovelace custom cards.
+You can visualise the ENTSO-E price sensors in Home Assistant dashboards by using Lovelace custom cards. Replace the entity ID with the hourly or 30-minute sensor if that better suits your tariff.
 
 ### Mini Graph Card
 
@@ -46,7 +58,7 @@ You can visualise the ENTSO-E price sensors in Home Assistant dashboards by usin
 type: custom:mini-graph-card
 name: Energy prices (EUR/kWh)
 entities:
-  - entity: sensor.entso_e_ceny_energii_cena_energii_15_min
+  - entity: sensor.entsoe_e_energy_prices_energy_price_15_min
     name: Price
 hours_to_show: 48
 points_per_hour: 4
@@ -132,7 +144,7 @@ apex_config:
         y2: 5.5
         fillColor: rgba(231,76,60,0.08)
 series:
-  - entity: sensor.entso_e_ceny_energii_cena_energii_15_min
+  - entity: sensor.entsoe_e_energy_prices_energy_price_15_min
     name: Price
     type: line
     group_by:
