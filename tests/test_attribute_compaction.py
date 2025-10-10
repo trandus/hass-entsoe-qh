@@ -5,7 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any, Callable, Iterable
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import pytest
 
@@ -273,7 +273,12 @@ def test_sensor_uses_last_known_price_when_future_slot_missing(
 def test_series_uses_entsoe_timezone_for_day_boundaries(
     api_client: EntsoeApiClient,
 ) -> None:
-    start_local = datetime(2025, 1, 5, 0, 0, tzinfo=ZoneInfo("Europe/Brussels"))
+    try:
+        entsoe_timezone = ZoneInfo("Europe/Brussels")
+    except ZoneInfoNotFoundError:
+        entsoe_timezone = timezone(timedelta(hours=1))
+
+    start_local = datetime(2025, 1, 5, 0, 0, tzinfo=entsoe_timezone)
     start_utc = start_local.astimezone(timezone.utc)
     points = _build_price_points(start_utc, 96, 15)
 
