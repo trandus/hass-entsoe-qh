@@ -98,6 +98,7 @@ class EntsoeApiClient:
         params = {
             "securityToken": self.security_token,
             "documentType": "A44",
+            "contract_MarketAgreement.type": "A01",
             "in_Domain": self.domain,
             "out_Domain": self.domain,
             "periodStart": start,
