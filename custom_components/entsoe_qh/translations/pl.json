@@ -1,5 +1,8 @@
 {
   "config": {
+    "abort": {
+      "reauth_successful": "Konfiguracja została zaktualizowana; integracja ENTSO-E Ceny Energii była już wcześniej dodana."
+    },
     "step": {
       "user": {
         "title": "Integracja ENTSO-E Ceny Energii",

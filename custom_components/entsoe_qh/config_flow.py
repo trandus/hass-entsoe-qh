@@ -83,8 +83,11 @@ class EntsoeConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 normalized = _sanitize_entry_data(user_input)
                 domain = normalized[CONF_DOMAIN]
                 unique_id = f"{domain}_{domain}"
-                await self.async_set_unique_id(unique_id)
-                self._abort_if_unique_id_configured()
+                existing_entry = await self.async_set_unique_id(unique_id)
+                if existing_entry is not None:
+                    self.hass.config_entries.async_update_entry(existing_entry, data=normalized)
+                    await self.hass.config_entries.async_reload(existing_entry.entry_id)
+                    return self.async_abort(reason="reauth_successful")
                 return self.async_create_entry(title="ENTSO-E", data=normalized)
 
         security_token_default = submitted.get(CONF_SECURITY_TOKEN, "")

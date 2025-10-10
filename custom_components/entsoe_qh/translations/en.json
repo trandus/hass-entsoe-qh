@@ -1,5 +1,8 @@
 {
   "config": {
+    "abort": {
+      "reauth_successful": "Configuration updated; the ENTSO-E Energy Prices integration was already set up."
+    },
     "step": {
       "user": {
         "title": "ENTSO-E Energy Prices Integration",
