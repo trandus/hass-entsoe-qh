@@ -4,7 +4,7 @@
 
 Home Assistant integration distributed through HACS that retrieves quarter-hour electricity prices from the ENTSO-E API.
 
-**Current version:** 0.3.4
+**Current version:** 0.3.5
 
 ## Features
 
@@ -48,6 +48,33 @@ the `prices_fields` and `hour_price_fields` attributes. When the Home Assistant 
 integration automatically removes the raw price column, drops the next-day payload or trims the list and marks the response with
 `data_truncated = true`. The lists can be consumed by `statistics-graph`, `apexcharts-card` or any other visualization tool to
 display price history and forecasts.
+
+## Using tomorrow's prices in Home Assistant
+
+Tomorrow's forecast is exposed through the `prices_tomorrow` (15 minute) and `hour_prices_tomorrow` (hourly) attributes. Each
+attribute is accompanied by the `tomorrow_prices_included` flag that indicates when the next-day data set is available. You can
+use these attributes in dashboards or automations, for example:
+
+- `statistics-graph` / `apexcharts-card`: plot `prices_tomorrow` alongside the current day's prices to visualise the expected
+  cost curve for the next day.
+- Template sensors: extract specific values with Jinja, e.g. the cheapest quarter-hour for the next day:
+
+  ```yaml
+  template:
+    - sensor:
+        - name: "Cheapest ENTSO-E slot tomorrow"
+          unit_of_measurement: "EUR/kWh"
+          state: >-
+            {% set attr = state_attr('sensor.entsoe_qh_quarter_hour_price', 'prices_tomorrow') %}
+            {% if state_attr('sensor.entsoe_qh_quarter_hour_price', 'tomorrow_prices_included') and attr %}
+              {{ attr | map(attribute=1) | min }}
+            {% else %}
+              unknown
+            {% endif %}
+  ```
+
+The same approach applies to automations and helpers that need to shift consumption to cheaper slots. Always check the
+`tomorrow_prices_included` flag before acting on the forecast, as ENTSO-E may publish the data with a delay.
 
 ## License
 
