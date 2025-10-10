@@ -92,7 +92,7 @@ class EntsoeApiClient:
     async def get_converted_prices(self, now: datetime | None = None) -> dict[str, Any]:
         start, end = self._period_range(now)
         _LOGGER.info(
-            "Rozpoczynam pobieranie danych ENTSO-E dla zakresu %s - %s.",
+            "Starting ENTSO-E data download for the period %s - %s.",
             start,
             end,
         )
@@ -100,7 +100,7 @@ class EntsoeApiClient:
         prices = self._parse_prices(xml_text)
         if not prices:
             raise EntsoeApiError("No price data available from ENTSO-E")
-        _LOGGER.info("Odebrano %s punktów cenowych z ENTSO-E.", len(prices))
+        _LOGGER.info("Received %s price points from ENTSO-E.", len(prices))
         return self._convert_prices(prices, now)
 
     async def _fetch_prices_xml(self, start: str, end: str) -> str:
@@ -133,7 +133,7 @@ class EntsoeApiClient:
             )
 
         _LOGGER.info(
-            "Pomyślnie pobrano dane ENTSO-E z kodem odpowiedzi %s.",
+            "Successfully fetched ENTSO-E data with response code %s.",
             status,
         )
 
