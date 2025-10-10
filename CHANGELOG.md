@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.8 - 2025-10-15
+
+- Added ready-to-use Lovelace chart examples so you can visualise the ENTSO-E prices without manual tweaking.
+
 ## 0.4.7 - 2025-10-14
 
 - Price sensors now align with Home Assistant's measurement rules, removing the monetary device warnings while keeping long-term statistics intact.

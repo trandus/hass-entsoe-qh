@@ -4,7 +4,7 @@
 
 Home Assistant integration distributed through HACS that retrieves quarter-hour electricity prices from the ENTSO-E API.
 
-**Current version:** 0.4.7
+**Current version:** 0.4.8
 
 ## Features
 
@@ -37,6 +37,110 @@ Home Assistant integration distributed through HACS that retrieves quarter-hour 
 | VAT rate (%) | Optional VAT percentage added to the calculated price. |
 
 ## Price charts
+
+You can visualise the ENTSO-E price sensors in Home Assistant dashboards by using Lovelace custom cards.
+
+### Mini Graph Card
+
+```yaml
+type: custom:mini-graph-card
+name: Energy prices (EUR/kWh)
+entities:
+  - entity: sensor.entso_e_ceny_energii_cena_energii_15_min
+    name: Price
+hours_to_show: 48
+points_per_hour: 4
+group_by: interval
+aggregate_func: last
+line_width: 3
+lower_bound: 0
+show:
+  fill: fade
+  extrema: true
+  average: true
+  labels: true
+color_thresholds:
+  - value: 0.1
+    color: "#2ecc71"
+  - value: 0.2
+    color: "#f1c40f"
+  - value: 0.35
+    color: "#e67e22"
+  - value: 0.5
+    color: "#e74c3c"
+```
+
+### ApexCharts Card
+
+```yaml
+type: custom:apexcharts-card
+header:
+  title: Energy prices (EUR/kWh)
+  show: true
+graph_span: 48h
+now:
+  show: true
+  color: gray
+yaxis:
+  - min: 0.05
+    decimals: 2
+apex_config:
+  stroke:
+    width: 3
+    curve: stepline
+  fill:
+    type: gradient
+  dataLabels:
+    enabled: false
+  tooltip:
+    "y":
+      formatter: |
+        EVAL: (val) => (val == null ? '' : `€${val.toFixed(3)}/kWh`)
+  yaxis:
+    labels:
+      formatter: |
+        EVAL: (val) => (val == null ? '' : `${val.toFixed(2)}`)
+  annotations:
+    yaxis:
+      - "y": 0.1
+        borderColor: "#2ecc71"
+        label:
+          text: 0.10 € cheap
+      - "y": 0.2
+        borderColor: "#f1c40f"
+        label:
+          text: 0.20 € typical
+      - "y": 0.35
+        borderColor: "#e67e22"
+        label:
+          text: 0.35 € expensive
+      - "y": 0.5
+        borderColor: "#e74c3c"
+        label:
+          text: 0.50 € very expensive
+    regions:
+      - "y": 0
+        y2: 0.1
+        fillColor: rgba(46,204,113,0.10)
+      - "y": 0.1
+        y2: 0.2
+        fillColor: rgba(241,196,15,0.10)
+      - "y": 0.2
+        y2: 0.35
+        fillColor: rgba(230,126,34,0.08)
+      - "y": 0.35
+        y2: 5.5
+        fillColor: rgba(231,76,60,0.08)
+series:
+  - entity: sensor.entso_e_ceny_energii_cena_energii_15_min
+    name: Price
+    type: line
+    group_by:
+      duration: 15min
+      func: last
+    show:
+      extremas: true
+```
 
 ## License
 
