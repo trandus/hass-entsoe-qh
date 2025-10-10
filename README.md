@@ -4,17 +4,22 @@
 
 Home Assistant integration distributed through HACS that retrieves quarter-hour electricity prices from the ENTSO-E API.
 
-**Current version:** 0.4.11
+**Current version:** 0.4.12
 
 ## Features
 
 - Automatic download of the A44 document for the current and next day (CET/CEST) every 30 minutes.
-- Automatically detects whether 15-minute, hourly, or both price series are available for your tariff.
-- Support for PT15M resolution (96 points per day) and calculation of an hourly average when needed.
-- Conversion of EUR/MWh prices to the selected currency (EUR or PLN) and energy unit (kWh or MWh).
-- Optional VAT markup and custom exchange rate configuration.
-- Sensors appear only for the resolutions supplied by ENTSO-E, so you see 15-minute, hourly, or both prices depending on your area.
-- Sensor attributes provide compact snapshots of today's and tomorrow's prices (including the total available points) so Home Assistant stays free of oversized attribute warnings.
+- Detects whether 15-minute and 30-minute market series are published for your bidding zone and always delivers an hourly view (from ENTSO-E data or an on-the-fly average).
+- Converts the EUR/MWh prices returned by ENTSO-E to your preferred currency (EUR or PLN) and energy unit (kWh or MWh), with optional VAT and a custom exchange rate.
+- Sensors appear only for the resolutions supplied by ENTSO-E, so you see 15-minute, 30-minute, or hourly prices depending on your area.
+- Sensor attributes expose compact snapshots of today's and tomorrow's prices (with metadata and totals) so Home Assistant stays free of oversized attribute warnings.
+
+## How it works
+
+- The integration queries the ENTSO-E Transparency Platform REST API (`documentType=A44`) with your selected bidding zone used for both the `in_Domain` and `out_Domain` parameters. The request window spans from midnight of the current day in CET/CEST to the end of the following day, ensuring tomorrow's data is downloaded as soon as ENTSO-E publishes it.
+- Every successful refresh produces a unified payload containing the measurement unit (for example `EUR/kWh`), the raw ENTSO-E price series grouped by resolution, and a timestamp marking when the update completed.
+- When ENTSO-E omits hourly values, the integration calculates hourly averages from the available finer-grained points so dashboards and automations can always rely on an hourly sensor.
+- Price lists for today and tomorrow are trimmed to the first 10 entries in the sensor attributes. The full number of available points is reported, allowing you to decide whether to fetch the rest through the API if needed.
 
 ## Installation
 
@@ -33,8 +38,10 @@ Home Assistant integration distributed through HACS that retrieves quarter-hour 
 | Area (country and tariff) | Select the ENTSO-E bidding zone from the dropdown list. The default is `10YPL-AREA-----S` for Poland. |
 | Price currency | EUR or PLN. |
 | Energy unit | kWh or MWh. |
-| Exchange rate versus EUR | Required when using a currency other than EUR. |
+| Exchange rate versus EUR | Required when using a currency other than EUR. Leave at `1.0` for EUR. |
 | VAT rate (%) | Optional VAT percentage added to the calculated price. |
+
+After completing the setup you can revisit `Settings → Devices & Services → ENTSO-E Energy Prices → Configure` to adjust any of the parameters above. The integration validates the token, bidding zone, and exchange-rate rules before applying your updates.
 
 ## Entities
 
@@ -51,6 +58,17 @@ The integration creates a dedicated sensor for each price resolution returned by
 ## Price charts
 
 You can visualise the ENTSO-E price sensors in Home Assistant dashboards by using Lovelace custom cards. Replace the entity ID with the hourly or 30-minute sensor if that better suits your tariff.
+
+## Sensor attributes
+
+Each sensor exposes a compact attribute payload that follows the same structure for all resolutions:
+
+- `unit`: Set on the sensor state and matches the configured currency and energy unit (for example `PLN/kWh`).
+- `updated_at`: ISO 8601 timestamp of the last successful download.
+- `price_fields`: Ordered list of keys describing how to read the price arrays (`id`, `start`, `value`, `price_eur_mwh`).
+- `prices_today` / `prices_tomorrow`: Contain the first 10 entries published by ENTSO-E for the given resolution, the total number of available points, and a flag indicating whether the list was truncated. Timestamps are normalised to UTC so they are easy to compare inside templates and automations.
+
+Tomorrow's list stays empty until ENTSO-E releases the data for your bidding zone.
 
 ### Mini Graph Card
 
