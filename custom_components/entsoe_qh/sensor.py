@@ -11,13 +11,16 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
+    ATTR_HOURLY_PRICE_FIELDS,
+    ATTR_HOURLY_PRICES_TODAY,
+    ATTR_HOURLY_PRICES_TOMORROW,
     ATTR_PRICES_TODAY,
     ATTR_PRICES_TOMORROW,
     ATTR_PRICE_FIELDS,
-    ATTR_UPDATED_AT,
     DOMAIN,
 )
 from .coordinator import EntsoeCoordinator
+from .shared.attributes import build_price_attributes
 
 
 @dataclass
@@ -25,6 +28,9 @@ class EntsoeSensorDescription:
     key: str
     translation_key: str
     attribute_key: str
+    fields_attribute_key: str
+    prices_today_key: str
+    prices_tomorrow_key: str
 
 
 SENSOR_DESCRIPTIONS = (
@@ -32,11 +38,17 @@ SENSOR_DESCRIPTIONS = (
         key="quarter_hour",
         translation_key="quarter_hour_price",
         attribute_key="current_price",
+        fields_attribute_key=ATTR_PRICE_FIELDS,
+        prices_today_key=ATTR_PRICES_TODAY,
+        prices_tomorrow_key=ATTR_PRICES_TOMORROW,
     ),
     EntsoeSensorDescription(
         key="hour",
         translation_key="hour_price",
         attribute_key="hour_price",
+        fields_attribute_key=ATTR_HOURLY_PRICE_FIELDS,
+        prices_today_key=ATTR_HOURLY_PRICES_TODAY,
+        prices_tomorrow_key=ATTR_HOURLY_PRICES_TOMORROW,
     ),
 )
 
@@ -89,14 +101,12 @@ class EntsoePriceSensor(CoordinatorEntity[EntsoeCoordinator], SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data or {}
-        attributes: dict[str, Any] = {
-            ATTR_UPDATED_AT: data.get(ATTR_UPDATED_AT),
-            ATTR_PRICE_FIELDS: data.get(ATTR_PRICE_FIELDS, []),
-            "prices": data.get("prices", []),
-            ATTR_PRICES_TODAY: data.get(ATTR_PRICES_TODAY, []),
-            ATTR_PRICES_TOMORROW: data.get(ATTR_PRICES_TOMORROW, []),
-        }
-        return attributes
+        return build_price_attributes(
+            data=data,
+            fields_key=self.description.fields_attribute_key,
+            today_key=self.description.prices_today_key,
+            tomorrow_key=self.description.prices_tomorrow_key,
+        )
 
     @property
     def device_info(self) -> DeviceInfo:

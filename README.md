@@ -4,7 +4,7 @@
 
 Home Assistant integration distributed through HACS that retrieves quarter-hour electricity prices from the ENTSO-E API.
 
-**Current version:** 0.3.2
+**Current version:** 0.3.4
 
 ## Features
 
@@ -15,7 +15,10 @@ Home Assistant integration distributed through HACS that retrieves quarter-hour 
 - Two sensors available:
   - `15-minute energy price` – current price for the ongoing 15-minute slot.
   - `Hourly energy price` – average price for the current hour (four quarter-hour points).
-- Sensor attributes provide compact price lists for today and tomorrow as `[timestamp, value, price_eur_mwh]`, ready for storage and charting.
+- Sensor attributes expose compact price lists for today and tomorrow in the `[timestamp, value, price_eur_mwh]` format via
+  the `prices_today`, `prices_tomorrow`, `hour_prices_today` and `hour_prices_tomorrow` keys. The booleans
+  `raw_prices_included` and `tomorrow_prices_included` indicate whether the raw ENTSO-E values and next-day dataset are
+  present in the payload.
 
 ## Installation
 
@@ -39,7 +42,12 @@ Home Assistant integration distributed through HACS that retrieves quarter-hour 
 
 ## Price charts
 
-Sensor attributes expose price lists for today (`prices_today`) and tomorrow (`prices_tomorrow`) in the `[timestamp, value, price_eur_mwh]` format, where `timestamp` is a UTC epoch value. The attribute `prices_fields` describes the order of fields. These data sets can be used in `statistics-graph`, `apexcharts-card`, or other visualization solutions to display both historical and forecast prices.
+The `prices_today` / `hour_prices_today` and `prices_tomorrow` / `hour_prices_tomorrow` attributes provide price points in the
+`[timestamp, value, price_eur_mwh]` format, where `timestamp` represents the UTC epoch. The order of the fields is described by
+the `prices_fields` and `hour_price_fields` attributes. When the Home Assistant attribute size limit (16 KiB) is reached, the
+integration automatically removes the raw price column, drops the next-day payload or trims the list and marks the response with
+`data_truncated = true`. The lists can be consumed by `statistics-graph`, `apexcharts-card` or any other visualization tool to
+display price history and forecasts.
 
 ## License
 

@@ -20,6 +20,9 @@ except ModuleNotFoundError:  # pragma: no cover - fallback for environments with
         """Fallback definition of an HTTP client error."""
 
 from .constants import (
+    ATTR_HOURLY_PRICE_FIELDS,
+    ATTR_HOURLY_PRICES_TODAY,
+    ATTR_HOURLY_PRICES_TOMORROW,
     ATTR_PRICES_TODAY,
     ATTR_PRICES_TOMORROW,
     ATTR_PRICE_FIELDS,
@@ -238,18 +241,23 @@ class EntsoeApiClient:
 
         unit = f"{self.currency}/{self.energy_unit}"
 
-        serialized_prices = self._serialize_prices(converted_points)
         serialized_today = self._serialize_prices(today_points)
         serialized_tomorrow = self._serialize_prices(tomorrow_points)
+        hourly_today = self._aggregate_hourly_prices(today_points)
+        hourly_tomorrow = self._aggregate_hourly_prices(tomorrow_points)
+        serialized_hourly_today = self._serialize_prices(hourly_today)
+        serialized_hourly_tomorrow = self._serialize_prices(hourly_tomorrow)
 
         return {
             "unit": unit,
             "current_price": current_price,
             "hour_price": hour_price,
-            "prices": serialized_prices,
             ATTR_PRICES_TODAY: serialized_today,
             ATTR_PRICES_TOMORROW: serialized_tomorrow,
             ATTR_PRICE_FIELDS: ["timestamp", "value", ATTR_RAW_PRICE],
+            ATTR_HOURLY_PRICES_TODAY: serialized_hourly_today,
+            ATTR_HOURLY_PRICES_TOMORROW: serialized_hourly_tomorrow,
+            ATTR_HOURLY_PRICE_FIELDS: ["timestamp", "value", ATTR_RAW_PRICE],
             ATTR_UPDATED_AT: datetime.now(timezone.utc).isoformat(),
         }
 
@@ -265,6 +273,34 @@ class EntsoeApiClient:
                 ]
             )
         return serialized
+
+    def _aggregate_hourly_prices(
+        self, items: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        buckets: dict[datetime, list[dict[str, Any]]] = {}
+        for item in items:
+            timestamp: datetime = item["timestamp"]
+            hour_start = timestamp.replace(minute=0)
+            bucket = buckets.setdefault(hour_start, [])
+            bucket.append(item)
+
+        aggregated: list[dict[str, Any]] = []
+        for hour_start in sorted(buckets):
+            bucket = buckets[hour_start]
+            if not bucket:
+                continue
+            average_value = sum(entry["value"] for entry in bucket) / len(bucket)
+            average_raw = (
+                sum(entry[ATTR_RAW_PRICE] for entry in bucket) / len(bucket)
+            )
+            aggregated.append(
+                {
+                    "timestamp": hour_start,
+                    "value": average_value,
+                    ATTR_RAW_PRICE: average_raw,
+                }
+            )
+        return aggregated
 
     def _ensure_utc(self, value: datetime | None) -> datetime:
         if value is None:
