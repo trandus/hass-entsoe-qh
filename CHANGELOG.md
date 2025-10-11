@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.15 - 2025-10-12
+
+- Restored the real ENTSO-E integration test so you can verify authentic price data flows with your token.
+- Unified the API token environment variable in the docs and tests to make setup quicker.
+
 ## 0.4.14 - 2025-10-11
 
 - Added live verification across all supported bidding zones so you can trust the integration fetches the right ENTSO-E periods.

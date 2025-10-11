@@ -4,7 +4,7 @@
 
 Home Assistant integration distributed through HACS that retrieves electricity prices from the ENTSO-E API in the finest resolution available for your bidding zone.
 
-**Current version:** 0.4.14
+**Current version:** 0.4.15
 
 ## Features
 
@@ -72,7 +72,7 @@ Tomorrow's list stays empty until ENTSO-E releases the data for your bidding zon
 
 ## Testing
 
-Live integration checks hit the ENTSO-E Transparency Platform to verify every configured bidding zone. Set the `ENTSOE_SECURITY_TOKEN` environment variable with your personal API token before running `pytest -m integration` so the tests can authenticate successfully.
+Live integration checks hit the ENTSO-E Transparency Platform to verify every configured bidding zone. Set the `ENTSOE_API_KEY` environment variable with your personal API token before running `pytest -m integration` so the tests can authenticate successfully.
 
 ### Mini Graph Card
 

@@ -25,7 +25,7 @@ from custom_components.entsoe_qh.shared.constants import (
 from tests.assertions import assert_that
 
 
-TOKEN_ENVIRONMENT_VARIABLE = "ENTSOE_SECURITY_TOKEN"
+TOKEN_ENVIRONMENT_VARIABLE = "ENTSOE_API_KEY"
 RESOLUTION_BY_SERIES = {
     "quarter_hour": 15,
     "half_hour": 30,
@@ -36,8 +36,8 @@ RESOLUTION_BY_SERIES = {
 @pytest.mark.integration
 @pytest.mark.parametrize("country_name, domain", ENTSOE_DOMAIN_CHOICES)
 def test_entsoe_api_returns_expected_series(country_name: str, domain: str) -> None:
-    token = os.getenv(TOKEN_ENVIRONMENT_VARIABLE)
-    if token is None:
+    token = os.getenv(TOKEN_ENVIRONMENT_VARIABLE, "").strip()
+    if not token:
         pytest.skip(
             f"Set the {TOKEN_ENVIRONMENT_VARIABLE} environment variable to run live ENTSO-E tests."
         )
