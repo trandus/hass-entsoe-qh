@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.14 - 2025-10-11
+
+- Added live verification across all supported bidding zones so you can trust the integration fetches the right ENTSO-E periods.
+
 ## 0.4.13 - 2025-10-20
 
 - Updated the README so it tells you the integration delivers whichever ENTSO-E resolution your area publishes, not just quarter-hour prices.
