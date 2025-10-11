@@ -4,7 +4,7 @@
 
 Home Assistant integration distributed through HACS that retrieves electricity prices from the ENTSO-E API in the finest resolution available for your bidding zone.
 
-**Current version:** 0.4.15
+**Current version:** 0.4.16
 
 ## Features
 

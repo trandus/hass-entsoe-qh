@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.16 - 2025-10-13
+
+- Restored the detailed ENTSO-E parsing checks alongside the live call so unit tests keep guarding data conversion.
+- Relaxed the live verification to accept extra resolutions delivered by ENTSO-E while still confirming expected ones.
+
 ## 0.4.15 - 2025-10-12
 
 - Restored the real ENTSO-E integration test so you can verify authentic price data flows with your token.

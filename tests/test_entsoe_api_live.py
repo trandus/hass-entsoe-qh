@@ -97,4 +97,5 @@ def test_entsoe_api_returns_expected_series(country_name: str, domain: str) -> N
 
         actual_resolutions.add(minutes)
 
-    assert_that(actual_resolutions).is_equal_to(set(expected_resolutions))
+    expected_set = set(expected_resolutions)
+    assert_that(actual_resolutions.issuperset(expected_set)).is_true()
