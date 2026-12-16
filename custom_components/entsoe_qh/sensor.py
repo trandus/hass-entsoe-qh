@@ -8,7 +8,8 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -73,24 +74,87 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     coordinator: EntsoeCoordinator = hass.data[DOMAIN][entry.entry_id]
-    series_data = (coordinator.data or {}).get(ATTR_SERIES, {}) if coordinator.data else {}
-    available_series = {
-        key for key, value in series_data.items() if isinstance(value, dict)
-    }
-    if not available_series:
-        available_series = {"hour"}
-
-    entities = [
-        EntsoePriceSensor(coordinator=coordinator, description=SENSOR_DESCRIPTIONS[key], entry=entry)
+    registry = er.async_get(hass)
+    registered_series = {
+        key
         for key in SENSOR_DESCRIPTIONS
-        if key in available_series
-    ]
-    async_add_entities(entities)
+        if registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_{key}")
+    }
+    added: set[str] = set()
+
+    @callback
+    def async_add_available_prices() -> None:
+        observations = (coordinator.data or {}).get(ATTR_SERIES, {})
+        available = registered_series | {
+            key for key, value in observations.items() if isinstance(value, dict)
+        }
+        new_keys = [
+            key for key in SENSOR_DESCRIPTIONS
+            if key in (available or {"hour"}) and key not in added
+        ]
+        if new_keys:
+            added.update(new_keys)
+            async_add_entities(
+                EntsoePriceSensor(coordinator, SENSOR_DESCRIPTIONS[key], entry)
+                for key in new_keys
+            )
+
+    async_add_entities([EntsoeScheduleSensor(coordinator, entry)])
+    async_add_available_prices()
+    entry.async_on_unload(coordinator.async_add_listener(async_add_available_prices))
 
 
-class EntsoePriceSensor(CoordinatorEntity[EntsoeCoordinator], SensorEntity):
+class _EntsoeSensor(CoordinatorEntity[EntsoeCoordinator], SensorEntity):
     _attr_device_class = None
     _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_has_entity_name = False
+
+    def __init__(self, coordinator: EntsoeCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator)
+        self._entry = entry
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        return (self.coordinator.data or {}).get("unit")
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        return DeviceInfo(
+            identifiers={(DOMAIN, self._entry.entry_id)},
+            name="ENTSO-E Energy Prices",
+            manufacturer="ENTSO-E",
+        )
+
+
+class EntsoeScheduleSensor(_EntsoeSensor):
+    """The native market price and both days of delivery intervals."""
+
+    _attr_name = "ENTSO-E Energy Price Schedule"
+    _attr_suggested_object_id = "entso_e_energy_price_schedule"
+    _unrecorded_attributes = frozenset({"schedule_days"})
+
+    def __init__(self, coordinator: EntsoeCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator, entry)
+        self._attr_unique_id = f"{entry.entry_id}_schedule"
+
+    @property
+    def native_value(self) -> float | None:
+        value = (self.coordinator.data or {}).get("current")
+        return None if value is None else float(value)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        data = self.coordinator.data or {}
+        return {
+            "schedule_timezone": data.get("schedule_timezone"),
+            "schedule_days": data.get("schedule_days", {}),
+            "resolution_minutes": data.get("resolution_minutes"),
+            "fetch_status": data.get("fetch_status"),
+            "last_success": data.get("last_success"),
+        }
+
+
+class EntsoePriceSensor(_EntsoeSensor):
 
     def __init__(
         self,
@@ -98,10 +162,8 @@ class EntsoePriceSensor(CoordinatorEntity[EntsoeCoordinator], SensorEntity):
         description: EntsoeSensorDescription,
         entry: ConfigEntry,
     ) -> None:
-        super().__init__(coordinator)
+        super().__init__(coordinator, entry)
         self.description = description
-        self._entry = entry
-        self._attr_has_entity_name = False
         self._attr_unique_id = f"{entry.entry_id}_{description.key}"
         self._attr_name = description.entity_name
         self._attr_suggested_object_id = (
@@ -118,13 +180,6 @@ class EntsoePriceSensor(CoordinatorEntity[EntsoeCoordinator], SensorEntity):
         return None if value is None else float(value)
 
     @property
-    def native_unit_of_measurement(self) -> str | None:
-        data = self.coordinator.data
-        if data is None:
-            return None
-        return data.get("unit")
-
-    @property
     def extra_state_attributes(self) -> dict[str, Any]:
         data = self.coordinator.data or {}
         series = (data.get(ATTR_SERIES) or {}).get(self.description.series_key, {})
@@ -138,16 +193,7 @@ class EntsoePriceSensor(CoordinatorEntity[EntsoeCoordinator], SensorEntity):
                 series.get(ATTR_PRICES_TOMORROW)
             ),
         }
+        if self.description.key == "hour":
+            attributes["current_is_derived"] = series.get("current_is_derived")
         return attributes
 
-    @property
-    def device_info(self) -> DeviceInfo:
-        return DeviceInfo(
-            identifiers={(DOMAIN, self._entry.entry_id)},
-            name="ENTSO-E Energy Prices",
-            manufacturer="ENTSO-E",
-        )
-
-    @property
-    def should_poll(self) -> bool:
-        return False

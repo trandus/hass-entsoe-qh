@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- Decode ENTSO-E price blocks and calculate delivery days on the market calendar.
+- Expose a full schedule for charts and update current prices at delivery boundaries.
+- Keep valid cached prices through temporary outages and distinguish fetch failures from missing publications.
+- Verify credentials and bidding-zone changes in the configuration flow.
+
 ## 0.4.17 - 2025-10-14
 
 - Swapped the custom helpers for assertpy assertions so your local checks use a familiar, well-supported library.

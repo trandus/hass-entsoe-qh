@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import sys
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 from assertpy import assert_that
 
@@ -121,24 +122,83 @@ if "homeassistant" not in sys.modules:
     sys.modules["homeassistant.helpers.selector"] = selector_module
 
 
-from custom_components.entsoe_qh.config_flow import (  # noqa: E402  # isort:skip
-    EntsoeConfigFlow,
-    EntsoeOptionsFlow,
-)
+from custom_components.entsoe_qh import config_flow  # noqa: E402
 
 
-class DummyConfigEntry:
-    def __init__(self) -> None:
-        self.data: dict[str, object] = {}
+SETTINGS = {
+    "security_token": "fixture",
+    "domain": "10YPL-AREA-----S",
+    "currency": "EUR",
+    "energy_unit": "kWh",
+    "currency_rate": 4.3,
+    "vat": 0.0,
+}
 
 
 def test_async_get_options_flow_provides_options_handler():
-    # Arrange
-    config_entry = DummyConfigEntry()
+    options_flow = config_flow.EntsoeConfigFlow.async_get_options_flow(SimpleNamespace())
 
-    # Act
-    options_flow = EntsoeConfigFlow.async_get_options_flow(config_entry)
+    assert_that(options_flow).is_instance_of(config_flow.EntsoeOptionsFlow)
 
-    # Assert
-    assert_that(options_flow).is_instance_of(EntsoeOptionsFlow)
-    assert_that(options_flow.config_entry).is_equal_to(config_entry)
+
+def test_setup_does_not_save_rejected_token(monkeypatch):
+    async def reject_token(_hass, data):
+        assert data["security_token"] == "fixture"
+        return "invalid_auth"
+
+    monkeypatch.setattr(config_flow, "_async_validate_connection", reject_token)
+    flow = config_flow.EntsoeConfigFlow()
+    flow.hass = object()
+
+    result = asyncio.run(flow.async_step_user({**SETTINGS, "security_token": " fixture "}))
+
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": "invalid_auth"}
+
+
+def test_options_keep_existing_token_and_await_reload(monkeypatch):
+    events = []
+    entry = SimpleNamespace(entry_id="entry", unique_id=SETTINGS["domain"], data=SETTINGS.copy())
+
+    async def validate(_hass, data):
+        events.append("validated")
+        assert data["security_token"] == "fixture"
+        assert data["currency_rate"] == 1.0
+        return None
+
+    def update_entry(updated, *, data, unique_id):
+        assert updated is entry
+        assert unique_id == SETTINGS["domain"]
+        events.append("saved")
+        entry.data = data
+        return True
+
+    async def reload_entry(entry_id):
+        assert entry_id == entry.entry_id
+        events.append("reloaded")
+
+    monkeypatch.setattr(config_flow, "_async_validate_connection", validate)
+    flow = config_flow.EntsoeOptionsFlow()
+    flow.config_entry = entry
+    flow.hass = SimpleNamespace(
+        config_entries=SimpleNamespace(
+            async_entries=lambda _domain: [entry],
+            async_update_entry=update_entry,
+            async_reload=reload_entry,
+        )
+    )
+
+    result = asyncio.run(flow.async_step_init({**SETTINGS, "security_token": "", "vat": 23.0}))
+
+    assert result == {"title": "", "data": {}}
+    assert events == ["validated", "saved", "reloaded"]
+    assert entry.data["vat"] == 23.0
+
+
+def test_configuration_rejects_nonfinite_rate_and_vat():
+    errors = {}
+    config_flow._normalize_settings(
+        {**SETTINGS, "currency": "PLN", "currency_rate": float("inf"), "vat": float("nan")},
+        errors,
+    )
+    assert errors == {"currency_rate": "invalid_number", "vat": "invalid_number"}

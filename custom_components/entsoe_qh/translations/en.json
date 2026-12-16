@@ -13,12 +13,33 @@
           "vat": "VAT rate (%)"
         }
       },
-      "options": {
-        "title": "ENTSO-E Energy Prices Integration Options",
-        "description": "Update integration settings.",
+      "reauth_confirm": {
+        "title": "Reconnect ENTSO-E",
+        "description": "Enter a valid API token for this integration.",
         "data": {
-          "security_token": "API token",
-          "domain": "Area (country and tariff)",
+          "security_token": "API token"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This bidding zone is already configured.",
+      "reauth_successful": "ENTSO-E is connected again."
+    },
+    "error": {
+      "required": "This field is required.",
+      "invalid_number": "Enter a finite, valid value.",
+      "invalid_auth": "ENTSO-E rejected the API token.",
+      "cannot_connect": "Could not get a valid response from ENTSO-E."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "ENTSO-E Energy Prices Integration Options",
+        "description": "Leave the token field blank to keep your current token.",
+        "data": {
+          "security_token": "New API token",
+          "domain": "Bidding zone",
           "currency": "Price currency",
           "energy_unit": "Energy unit",
           "currency_rate": "Exchange rate versus EUR",
@@ -27,7 +48,11 @@
       }
     },
     "error": {
-      "required": "This field is required."
+      "required": "This field is required.",
+      "invalid_number": "Enter a finite, valid value.",
+      "already_configured": "This bidding zone is already configured.",
+      "invalid_auth": "ENTSO-E rejected the API token.",
+      "cannot_connect": "Could not get a valid response from ENTSO-E."
     }
   },
   "entity": {

@@ -1,182 +1,259 @@
-# ENTSO-E energy price integration
+# ENTSO-E energy prices for Home Assistant
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/)
+A custom integration distributed through HACS. It displays wholesale day-ahead electricity prices from the ENTSO-E Transparency Platform for a selected bidding zone. A household tariff may have other charges and a different pricing formula.
 
-Home Assistant integration distributed through HACS that retrieves electricity prices from the ENTSO-E API in the finest resolution available for your bidding zone.
+## Installation and options
 
-**Current version:** 0.4.17
+1. Use Home Assistant 2025.1 or later. Add this repository to HACS as a custom integration and install **ENTSO-E Energy Prices**.
+2. Open **Settings → Devices & services → Add integration** and select **ENTSO-E Energy Prices**.
+3. Enter your ENTSO-E API token, bidding zone, currency, energy unit and optional VAT. Poland is the default zone. For PLN, enter the number of PLN per EUR. EUR uses a rate of 1.
+4. To change the settings, open **Settings → Devices & services → ENTSO-E Energy Prices → Configure**. Leave the token field blank to keep the current token.
 
-## Features
+The integration checks the API before saving changes. The price includes the configured currency conversion and VAT. The source price is EUR/MWh; for a kWh price the integration divides it by 1,000. PLN conversion uses the configured rate.
 
-- Automatic download of the A44 document for the current and next day (CET/CEST) every 30 minutes.
-- Detects whether 15-minute and 30-minute market series are published for your bidding zone and always delivers an hourly view (from ENTSO-E data or an on-the-fly average).
-- Converts the EUR/MWh prices returned by ENTSO-E to your preferred currency (EUR or PLN) and energy unit (kWh or MWh), with optional VAT and a custom exchange rate.
-- Sensors appear only for the resolutions supplied by ENTSO-E, so you see 15-minute, 30-minute, or hourly prices depending on your area.
-- Sensor attributes expose compact snapshots of today's and tomorrow's prices (with metadata and totals) so Home Assistant stays free of oversized attribute warnings.
+## Schedule and current price
 
-## How it works
+The integration requests day-ahead A44 data at startup and every 30 minutes. It decodes variable price blocks and uses the market calendar to split delivery days. Poland uses Europe/Warsaw. Other bidding zones use the existing Europe/Brussels calendar. Intervals have explicit UTC start and end times. For Poland, a complete 15-minute day contains 92, 96 or 100 intervals depending on daylight saving time.
 
-- The integration queries the ENTSO-E Transparency Platform REST API (`documentType=A44`) with your selected bidding zone used for both the `in_Domain` and `out_Domain` parameters. The request window spans from midnight of the current day in CET/CEST to the end of the following day, ensuring tomorrow's data is downloaded as soon as ENTSO-E publishes it.
-- Every successful refresh produces a unified payload containing the measurement unit (for example `EUR/kWh`), the raw ENTSO-E price series grouped by resolution, and a timestamp marking when the update completed.
-- When ENTSO-E omits hourly values, the integration calculates hourly averages from the available finer-grained points so dashboards and automations can always rely on an hourly sensor.
-- Price lists for today and tomorrow are trimmed to the first 10 entries in the sensor attributes. The full number of available points is reported, allowing you to decide whether to fetch the rest through the API if needed.
+The current price changes at a delivery boundary using the locally saved schedule. If a download fails, a cached price remains usable while its delivery interval covers the current time. Without a covering interval the sensor state is unknown. The cache is scoped to the entry and pricing settings.
 
-## Installation
+For a new English-language setup, look for **ENTSO-E Energy Price Schedule** (default entity ID `sensor.entso_e_energy_price_schedule`). An existing entity registry or multiple entries can affect entity IDs. The state is the current native market price in the configured unit. Use these attributes for a dashboard:
 
-1. Add this repository to HACS as a custom repository.
-2. Install the `ENTSO-E Energy Prices` integration.
-3. In Home Assistant, go to `Settings → Devices & Services → Add Integration` and select `ENTSO-E Energy Prices`.
+| Attribute | Meaning |
+|---|---|
+| `schedule_timezone` | IANA timezone used for delivery dates |
+| `schedule_days.today`, `schedule_days.tomorrow` | Delivery `date` (YYYY-MM-DD), completeness `status` (complete, partial or no_data), and full `intervals` |
+| `intervals` | Ordered triples `[start UTC, end UTC, price]` in the sensor's unit, with the end excluded |
+| `resolution_minutes` | Native market interval length when available |
+| `fetch_status` | Last fetch result (ok, no_data, auth_error, error or rate_limited) |
+| `last_success` | UTC timestamp of the last successful price download |
 
-   ![ENTSO-E integration add window](images/add_integration_window.png)
-4. Provide your ENTSO-E API token (required) and configure the remaining parameters (area, currency, exchange rate, VAT).
+Use the full schedule for a calendar-day chart. For ApexCharts Card 3.0, use `graph_span: 2d` with `span.start: day` in the market timezone, and a `data_generator` that builds the series from the interval boundaries. Use a step line that breaks at gaps. Read the unit from the schedule sensor and allow negative prices. When today's data is available and tomorrow's list is empty following a successful fetch, display a message that tomorrow's prices are not yet published. Keep the latest fetch result visible to distinguish this from a failed refresh.
 
-## Configuration
+The bulk schedule is excluded from Recorder. Existing 15-, 30- and 60-minute price sensors retain their entity IDs and their compact `prices_today` / `prices_tomorrow` samples of up to 10 values per day. Use the schedule entity for new charts. The hourly price may be a time-weighted average of a complete set of shorter intervals.
 
-| Field | Description |
-| ----- | ----------- |
-| API token | Required security token obtained from the ENTSO-E portal. |
-| Area (country and tariff) | Select the ENTSO-E bidding zone from the dropdown list. The default is `10YPL-AREA-----S` for Poland. |
-| Price currency | EUR or PLN. |
-| Energy unit | kWh or MWh. |
-| Exchange rate versus EUR | Required when using a currency other than EUR. Leave at `1.0` for EUR. |
-| VAT rate (%) | Optional VAT percentage added to the calculated price. |
+## Dashboard example
 
-After completing the setup you can revisit `Settings → Devices & Services → ENTSO-E Energy Prices → Configure` to adjust any of the parameters above. The integration validates the token, bidding zone, and exchange-rate rules before applying your updates.
+This example reproduces the Climate dashboard's Polish-language status and two-day chart. Install [ApexCharts Card](https://github.com/RomRider/apexcharts-card) 3.0 and [stack-in-card](https://github.com/custom-cards/stack-in-card) with HACS and add their dashboard resources. Add the YAML below to a dashboard using the card editor's **Show code editor**. Replace every occurrence of `sensor.entso_e_energy_price_schedule` with your actual schedule entity ID.
 
-## Entities
+Set the Home Assistant and browser timezones to the market timezone (for Poland, `Europe/Warsaw`); the two-day axis starts at local midnight. The chart uses the entity's configured currency and unit, supports negative prices, and leaves gaps where prices are missing. The status card distinguishes unpublished tomorrow prices from download failures. Labels are in Polish and can be translated.
 
-The integration creates a dedicated sensor for each price resolution returned by ENTSO-E. The names now highlight the time span they represent so that it is easier to spot the right entity when building dashboards.
-
-| Resolution | Entity name (English UI) | Default entity ID (English UI) |
-| ---------- | ------------------------ | ------------------------------ |
-| 15 minutes | ENTSO-E Energy Prices 15 min | `sensor.entso_e_energy_prices_15_min` |
-| 30 minutes | ENTSO-E Energy Prices 30 min | `sensor.entso_e_energy_prices_30_min` |
-| 1 hour     | ENTSO-E Energy Prices 1 h | `sensor.entso_e_energy_prices_1_h` |
-
-> ℹ️ When Home Assistant runs in Polish, the device name becomes `ENTSO-E Ceny energii`, so the entity IDs start with `sensor.entso_e_ceny_energii_…`. Adjust the examples below to match the entity IDs shown in your instance.
-
-## Price charts
-
-You can visualise the ENTSO-E price sensors in Home Assistant dashboards by using Lovelace custom cards. Replace the entity ID with the hourly or 30-minute sensor if that better suits your tariff.
-
-## Sensor attributes
-
-Each sensor exposes a compact attribute payload that follows the same structure for all resolutions:
-
-- `unit`: Set on the sensor state and matches the configured currency and energy unit (for example `PLN/kWh`).
-- `updated_at`: ISO 8601 timestamp of the last successful download.
-- `price_fields`: Ordered list of keys describing how to read the price arrays (`id`, `start`, `value`, `price_eur_mwh`).
-- `prices_today` / `prices_tomorrow`: Contain the first 10 entries published by ENTSO-E for the given resolution, the total number of available points, and a flag indicating whether the list was truncated. Timestamps are normalised to UTC so they are easy to compare inside templates and automations.
-
-Tomorrow's list stays empty until ENTSO-E releases the data for your bidding zone.
-
-## Testing
-
-Install the test dependencies with `pip install assertpy` before running the suite.
-
-Live integration checks hit the ENTSO-E Transparency Platform to verify every configured bidding zone. Set the `ENTSOE_API_KEY` environment variable with your personal API token before running `pytest -m integration` so the tests can authenticate successfully.
-
-### Mini Graph Card
+The vertical marker separates tomorrow from today. The green and red labels mark the lowest and highest available prices across both days, rounded to two decimal places. They include both series even if one is hidden using the legend.
 
 ```yaml
-type: custom:mini-graph-card
-name: Energy prices (EUR/kWh)
-entities:
-  - entity: sensor.entso_e_energy_prices_15_min
-    name: Price
-hours_to_show: 48
-points_per_hour: 4
-group_by: interval
-aggregate_func: last
-line_width: 3
-lower_bound: 0
-show:
-  fill: fade
-  extrema: true
-  average: true
-  labels: true
-color_thresholds:
-  - value: 0.1
-    color: "#2ecc71"
-  - value: 0.2
-    color: "#f1c40f"
-  - value: 0.35
-    color: "#e67e22"
-  - value: 0.5
-    color: "#e74c3c"
-```
+type: custom:stack-in-card
+cards:
+- type: markdown
+  title: Ceny hurtowe · dziś i jutro
+  entity_id: sensor.entso_e_energy_price_schedule
+  content: |-
+    {% set source = 'sensor.entso_e_energy_price_schedule' %}
+    {% set price = states(source) %}
+    {% set unit = state_attr(source, 'unit_of_measurement') %}
+    {% set days = state_attr(source, 'schedule_days') or {} %}
+    {% set fetch = state_attr(source, 'fetch_status') %}
+    {% set success = as_datetime(state_attr(source, 'last_success'), none) %}
+    **Cena bieżąca:** {% if is_number(price) and unit %}{{ price }} {{ unit }}{% else %}brak danych{% endif %}
 
-### ApexCharts Card
-
-```yaml
-type: custom:apexcharts-card
-header:
-  title: Energy prices (EUR/kWh)
-  show: true
-graph_span: 48h
-now:
-  show: true
-  color: gray
-yaxis:
-  - min: 0.05
-    decimals: 2
-apex_config:
-  stroke:
-    width: 3
-    curve: stepline
-  fill:
-    type: gradient
-  dataLabels:
-    enabled: false
-  tooltip:
-    "y":
-      formatter: |
-        EVAL: (val) => (val == null ? '' : `€${val.toFixed(3)}/kWh`)
+    {% if fetch == 'auth_error' %}
+    ENTSO-E odrzuciło dane logowania.
+    {% elif fetch == 'rate_limited' %}
+    ENTSO-E ograniczyło liczbę zapytań.
+    {% elif fetch == 'error' %}
+    Nie udało się odświeżyć cen z ENTSO-E.
+    {% elif fetch == 'no_data' %}
+    ENTSO-E nie zwróciło cen przy ostatnim pobraniu.
+    {% endif %}
+    {% if days.get('today', {}).get('status') == 'partial' %}
+    Dziś dostępna jest tylko część cen.
+    {% elif days.get('today', {}).get('status') == 'no_data' %}
+    Brak cen na dziś.
+    {% endif %}
+    {% if days.get('tomorrow', {}).get('status') == 'partial' %}
+    Jutro dostępna jest tylko część cen.
+    {% elif days.get('tomorrow', {}).get('status') == 'no_data' %}
+    {% if fetch == 'ok' %}Jutrzejsze ceny nie zostały jeszcze opublikowane.{% else %}Brak cen na jutro.{% endif %}
+    {% endif %}
+    {% if success %}
+    Ostatnie udane pobranie: {{ as_local(success).strftime('%d.%m.%Y %H:%M') }}.
+    {% endif %}
+- type: custom:apexcharts-card
+  header:
+    show: false
+  locale: pl
+  hours_12: false
+  graph_span: 2d
+  span:
+    start: day
+  update_interval: 1min
+  now:
+    show: true
+    label: Teraz
+  modern_tooltip:
+    custom: |-
+      [[[
+        const bounds = rows[0]?.point?.[2];
+        if (!bounds) return;
+        const formatter = new Intl.DateTimeFormat('pl-PL', {
+          timeZone: hass.states['sensor.entso_e_energy_price_schedule']?.attributes?.schedule_timezone,
+          day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+          hourCycle: 'h23', timeZoneName: 'shortOffset',
+        });
+        return `<div class="apexcharts-tooltip-title">${formatter.format(bounds.from)} – ${formatter.format(bounds.to)}</div>`
+          + rows.map(row => row.html).join('');
+      ]]]
   yaxis:
-    labels:
-      formatter: |
-        EVAL: (val) => (val == null ? '' : `${val.toFixed(2)}`)
-  annotations:
-    yaxis:
-      - "y": 0.1
-        borderColor: "#2ecc71"
+  - decimals: 3
+    apex_config:
+      title:
+        text: '[[[ return states[''sensor.entso_e_energy_price_schedule'']?.attributes?.unit_of_measurement ?? '''';
+          ]]]'
+  apex_config:
+    legend:
+      show: true
+    annotations:
+      points: |-
+        [[[
+          const schedule = states['sensor.entso_e_energy_price_schedule']?.attributes;
+          if (!schedule?.schedule_timezone) return [];
+          const start = new Date();
+          start.setHours(0, 0, 0, 0);
+          const calendarDate = new Intl.DateTimeFormat('sv-SE', { timeZone: schedule.schedule_timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(start);
+          const date = new Date(`${calendarDate}T00:00:00Z`);
+          const intervals = [];
+          for (const [index, name] of ['today', 'tomorrow'].entries()) {
+            const day = schedule.schedule_days?.[name];
+            if (day?.date === date.toISOString().slice(0, 10)) {
+              for (const [fromText, toText, price] of day.intervals ?? []) {
+                const from = Date.parse(fromText);
+                const to = Date.parse(toText);
+                if (Number.isFinite(from) && Number.isFinite(to) && to > from && Number.isFinite(price)) {
+                  intervals.push({ x: from + (to - from) / 2, y: price, seriesIndex: index });
+                }
+              }
+            }
+            date.setUTCDate(date.getUTCDate() + 1);
+          }
+          if (!intervals.length) return [];
+          const min = intervals.reduce((a, b) => b.y < a.y ? b : a);
+          const max = intervals.reduce((a, b) => b.y > a.y ? b : a);
+          return [min, max].map((point, index) => ({
+            ...point,
+            marker: { size: 3, fillColor: '#ffffff', strokeColor: point.seriesIndex ? '#ff9800' : '#1976d2' },
+            label: {
+              text: point.y.toFixed(2), offsetX: 20, offsetY: 18,
+              borderColor: 'var(--card-background-color)', borderWidth: 2,
+              style: { background: index ? '#9b1c1c' : '#176b3a', color: '#ffffff' },
+            },
+          }));
+        ]]]
+      xaxis:
+      - x: '[[[ const schedule = states[''sensor.entso_e_energy_price_schedule'']; const midnight = new Date();
+          midnight.setHours(24, 0, 0, 0); return midnight.getTime(); ]]]'
+        borderColor: '#b7bec7'
+        strokeDashArray: 3
         label:
-          text: 0.10 € cheap
-      - "y": 0.2
-        borderColor: "#f1c40f"
-        label:
-          text: 0.20 € typical
-      - "y": 0.35
-        borderColor: "#e67e22"
-        label:
-          text: 0.35 € expensive
-      - "y": 0.5
-        borderColor: "#e74c3c"
-        label:
-          text: 0.50 € very expensive
-    regions:
-      - "y": 0
-        y2: 0.1
-        fillColor: rgba(46,204,113,0.10)
-      - "y": 0.1
-        y2: 0.2
-        fillColor: rgba(241,196,15,0.10)
-      - "y": 0.2
-        y2: 0.35
-        fillColor: rgba(230,126,34,0.08)
-      - "y": 0.35
-        y2: 5.5
-        fillColor: rgba(231,76,60,0.08)
-series:
-  - entity: sensor.entso_e_energy_prices_15_min
-    name: Price
+          text: Jutro
+          offsetX: 14
+          borderColor: var(--card-background-color)
+          borderWidth: 2
+          style:
+            color: '#ff9800'
+            background: '#e5e7eb'
+  all_series_config:
     type: line
-    group_by:
-      duration: 15min
-      func: last
+    curve: stepline
+    extend_to: false
+    float_precision: 4
     show:
-      extremas: true
+      legend_value: false
+  series:
+  - entity: sensor.entso_e_energy_price_schedule
+    name: Dziś
+    color: '#1976d2'
+    data_generator: |-
+      const schedule = entity?.attributes;
+      const day = schedule?.schedule_days?.today;
+      if (!day?.intervals?.length || !schedule.schedule_timezone) return [];
+
+      // Match the chart's delivery date, even if an old state survives midnight.
+      const calendarDate = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: schedule.schedule_timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+      }).format(start);
+      const expectedDay = new Date(`${calendarDate}T00:00:00Z`);
+      expectedDay.setUTCDate(expectedDay.getUTCDate() + 0);
+      if (day.date !== expectedDay.toISOString().slice(0, 10)) return [];
+
+      const intervals = day.intervals
+        .map(([from, to, price]) => [Date.parse(from), Date.parse(to), price])
+        .filter(([from, to, price]) => Number.isFinite(from) && Number.isFinite(to) && to > from && Number.isFinite(price))
+        .sort(([first], [second]) => first - second);
+
+      const points = [];
+      for (const [index, [from, to, price]] of intervals.entries()) {
+        const previousEnd = intervals[index - 1]?.[1];
+        if (previousEnd === undefined || from - 1 > previousEnd) {
+          points.push([from - 1, null]);
+        }
+        // The tooltip picks the nearest sample, so bracket both ends of each price.
+        const bounds = { from, to };
+        points.push([from, price, bounds], [to - 1, price, bounds]);
+        if (intervals[index + 1]?.[0] !== to) {
+          points.push([to, null]);
+        }
+      }
+      return points;
+  - entity: sensor.entso_e_energy_price_schedule
+    name: Jutro
+    color: '#ff9800'
+    data_generator: |-
+      const schedule = entity?.attributes;
+      const day = schedule?.schedule_days?.tomorrow;
+      if (!day?.intervals?.length || !schedule.schedule_timezone) return [];
+
+      // Match the chart's delivery date, even if an old state survives midnight.
+      const calendarDate = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: schedule.schedule_timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+      }).format(start);
+      const expectedDay = new Date(`${calendarDate}T00:00:00Z`);
+      expectedDay.setUTCDate(expectedDay.getUTCDate() + 1);
+      if (day.date !== expectedDay.toISOString().slice(0, 10)) return [];
+
+      const intervals = day.intervals
+        .map(([from, to, price]) => [Date.parse(from), Date.parse(to), price])
+        .filter(([from, to, price]) => Number.isFinite(from) && Number.isFinite(to) && to > from && Number.isFinite(price))
+        .sort(([first], [second]) => first - second);
+
+      const points = [];
+      for (const [index, [from, to, price]] of intervals.entries()) {
+        const previousEnd = intervals[index - 1]?.[1];
+        if (previousEnd === undefined || from - 1 > previousEnd) {
+          points.push([from - 1, null]);
+        }
+        // The tooltip picks the nearest sample, so bracket both ends of each price.
+        const bounds = { from, to };
+        points.push([from, price, bounds], [to - 1, price, bounds]);
+        if (intervals[index + 1]?.[0] !== to) {
+          points.push([to, null]);
+        }
+      }
+      return points;
 ```
+
+## How to test
+
+Run the local suite from the integration repository in a Python environment with pytest, assertpy and tzdata. This command uses only synthetic data and does not need a token or a Home Assistant instance:
+
+```console
+python -m pip install pytest==8.4.2 assertpy==1.1 tzdata==2025.2
+python -m pytest -m "not integration"
+```
+
+The suite covers A03 gaps and repeated prices, local delivery days including daylight saving time, price conversion, configuration validation, and cached prices across a delivery boundary and a restart. Runtime tests use controlled substitutes for HA services. Tests that require Home Assistant may be skipped when it is absent.
+
+For an optional live smoke test, provide a valid token through the local `ENTSOE_API_KEY` environment variable and run `python -m pytest -m integration tests/test_entsoe_api_integration.py`. This contacts ENTSO-E for the Polish zone. The larger suite in `tests/test_entsoe_api_live.py` queries every listed zone and depends on its data being available.
+
+After installing the new integration on a test HA instance, open the device under **Settings → Devices & services → ENTSO-E Energy Prices** and identify its schedule entity. Check that the dashboard shows the same unit and current price, that the first and last published intervals match the ENTSO-E delivery day, and that tomorrow appears only when published. For the Polish chart, set the HA and browser timezones to Europe/Warsaw when checking daylight saving time. Verify that brief loss of connectivity keeps a valid interval visible with a download error, and that actual gaps remain empty. Compare a negative price against the source rather than relying on the shape of the chart alone.
 
 ## License
 

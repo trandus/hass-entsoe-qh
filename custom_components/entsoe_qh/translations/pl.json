@@ -13,12 +13,33 @@
           "vat": "Stawka VAT (%)"
         }
       },
-      "options": {
-        "title": "Opcje integracji ENTSO-E Ceny Energii",
-        "description": "Aktualizuj ustawienia integracji.",
+      "reauth_confirm": {
+        "title": "Połącz ponownie z ENTSO-E",
+        "description": "Wpisz poprawny token API dla tej integracji.",
         "data": {
-          "security_token": "Token API",
-          "domain": "Obszar (kraj i taryfa)",
+          "security_token": "Token API"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Ta strefa rynkowa jest już skonfigurowana.",
+      "reauth_successful": "Połączenie z ENTSO-E zostało przywrócone."
+    },
+    "error": {
+      "required": "To pole jest wymagane.",
+      "invalid_number": "Wpisz poprawną liczbę skończoną.",
+      "invalid_auth": "ENTSO-E odrzuciło token API.",
+      "cannot_connect": "Nie udało się uzyskać poprawnej odpowiedzi z ENTSO-E."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje integracji ENTSO-E Ceny Energii",
+        "description": "Zostaw pole tokenu puste, aby zachować obecny token.",
+        "data": {
+          "security_token": "Nowy token API",
+          "domain": "Strefa rynkowa",
           "currency": "Waluta ceny",
           "energy_unit": "Jednostka energii",
           "currency_rate": "Kurs waluty względem EUR",
@@ -27,7 +48,11 @@
       }
     },
     "error": {
-      "required": "To pole jest wymagane."
+      "required": "To pole jest wymagane.",
+      "invalid_number": "Wpisz poprawną liczbę skończoną.",
+      "already_configured": "Ta strefa rynkowa jest już skonfigurowana.",
+      "invalid_auth": "ENTSO-E odrzuciło token API.",
+      "cannot_connect": "Nie udało się uzyskać poprawnej odpowiedzi z ENTSO-E."
     }
   },
   "entity": {
