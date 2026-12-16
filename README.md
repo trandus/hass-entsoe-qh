@@ -34,7 +34,7 @@ The bulk schedule is excluded from Recorder. Existing 15-, 30- and 60-minute pri
 
 ## Dashboard example
 
-This example reproduces the Climate dashboard's Polish-language status and two-day chart. Install [ApexCharts Card](https://github.com/RomRider/apexcharts-card) 3.0 and [stack-in-card](https://github.com/custom-cards/stack-in-card) with HACS and add their dashboard resources. Add the YAML below to a dashboard using the card editor's **Show code editor**. Replace every occurrence of `sensor.entso_e_energy_price_schedule` with your actual schedule entity ID.
+This example reproduces the Climate dashboard's Polish-language status and two-day chart. Install [ApexCharts Card](https://github.com/RomRider/apexcharts-card) 3.0, [stack-in-card](https://github.com/custom-cards/stack-in-card), and [card-mod](https://github.com/thomasloven/lovelace-card-mod) with HACS and add their dashboard resources. Add the YAML below to a dashboard using the card editor's **Show code editor**. Replace every occurrence of `sensor.entso_e_energy_price_schedule` with your actual schedule entity ID.
 
 Set the Home Assistant and browser timezones to the market timezone (for Poland, `Europe/Warsaw`); the two-day axis starts at local midnight. The chart uses the entity's configured currency and unit, supports negative prices, and leaves gaps where prices are missing. The status card distinguishes unpublished tomorrow prices from download failures. Labels are in Polish and can be translated.
 
@@ -44,38 +44,40 @@ The vertical marker separates tomorrow from today. The green and red labels mark
 type: custom:stack-in-card
 cards:
 - type: markdown
-  title: Ceny hurtowe · dziś i jutro
   entity_id: sensor.entso_e_energy_price_schedule
   content: |-
-    {% set source = 'sensor.entso_e_energy_price_schedule' %}
-    {% set price = states(source) %}
-    {% set unit = state_attr(source, 'unit_of_measurement') %}
-    {% set days = state_attr(source, 'schedule_days') or {} %}
-    {% set fetch = state_attr(source, 'fetch_status') %}
-    {% set success = as_datetime(state_attr(source, 'last_success'), none) %}
-    **Cena bieżąca:** {% if is_number(price) and unit %}{{ price }} {{ unit }}{% else %}brak danych{% endif %}
-    {% if fetch == 'auth_error' %}
+    {%- set source = 'sensor.entso_e_energy_price_schedule' -%}
+    {%- set price = states(source) -%}
+    {%- set unit = state_attr(source, 'unit_of_measurement') -%}
+    {%- set days = state_attr(source, 'schedule_days') or {} -%}
+    {%- set fetch = state_attr(source, 'fetch_status') -%}
+    {%- set success = as_datetime(state_attr(source, 'last_success'), none) -%}
+    Cena bieżąca:&nbsp;{%- if is_number(price) and unit -%}**{{ price }} {{ unit }}**{%- else -%}brak danych{%- endif -%}
+    {%- if fetch == 'auth_error' -%}
     <br>ENTSO-E odrzuciło dane logowania.
-    {% elif fetch == 'rate_limited' %}
+    {%- elif fetch == 'rate_limited' -%}
     <br>ENTSO-E ograniczyło liczbę zapytań.
-    {% elif fetch == 'error' %}
+    {%- elif fetch == 'error' -%}
     <br>Nie udało się odświeżyć cen z ENTSO-E.
-    {% elif fetch == 'no_data' %}
+    {%- elif fetch == 'no_data' -%}
     <br>ENTSO-E nie zwróciło cen przy ostatnim pobraniu.
-    {% endif %}
-    {% if days.get('today', {}).get('status') == 'partial' %}
+    {%- endif -%}
+    {%- if days.get('today', {}).get('status') == 'partial' -%}
     <br>Dziś dostępna jest tylko część cen.
-    {% elif days.get('today', {}).get('status') == 'no_data' %}
+    {%- elif days.get('today', {}).get('status') == 'no_data' -%}
     <br>Brak cen na dziś.
-    {% endif %}
-    {% if days.get('tomorrow', {}).get('status') == 'partial' %}
+    {%- endif -%}
+    {%- if days.get('tomorrow', {}).get('status') == 'complete' and days.get('tomorrow', {}).get('date') == (now().date() + timedelta(days=1)).isoformat() -%}
+    <br>**Ceny na jutro są już dostępne.**
+    {%- elif days.get('tomorrow', {}).get('status') == 'partial' -%}
     <br>Jutro dostępna jest tylko część cen.
-    {% elif days.get('tomorrow', {}).get('status') == 'no_data' %}
-    <br>{% if fetch == 'ok' %}Jutrzejsze ceny nie zostały jeszcze opublikowane.{% else %}Brak cen na jutro.{% endif %}
-    {% endif %}
-    {% if success %}
-    <br>Ostatnie udane pobranie: {{ as_local(success).strftime('%d.%m.%Y %H:%M') }}.
-    {% endif %}
+    {%- elif days.get('tomorrow', {}).get('status') == 'no_data' -%}
+    <br>{%- if fetch == 'ok' -%}Jutrzejsze ceny nie zostały jeszcze opublikowane.{%- else -%}Brak cen na jutro.{%- endif -%}
+    {%- endif -%}
+    {%- if success -%}
+    <br>Ostatnie udane pobranie: **{{ as_local(success).strftime('%d.%m.%Y %H:%M') }}**.
+    {%- endif -%}
+  title: Ceny hurtowe · dziś i jutro
 - type: custom:apexcharts-card
   header:
     show: false
