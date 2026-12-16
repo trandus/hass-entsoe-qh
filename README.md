@@ -162,7 +162,7 @@ cards:
           if (Number.isFinite(sunset.getTime()) && Number.isFinite(sunrise.getTime())) {
             // Reuse the next event times approximately on neighbouring days.
             if (sunrise <= sunset) sunrise.setDate(sunrise.getDate() + 1);
-            for (const offset of [-1, 0, 1]) {
+            for (const offset of [-2, -1, 0, 1]) {
               const start = new Date(sunset), end = new Date(sunrise);
               start.setDate(start.getDate() + offset);
               end.setDate(end.getDate() + offset);
