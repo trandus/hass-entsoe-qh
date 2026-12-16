@@ -40,6 +40,8 @@ Set the Home Assistant and browser timezones to the market timezone (for Poland,
 
 The vertical marker separates tomorrow from today. The green and red labels mark the lowest and highest available prices across both days, rounded to two decimal places. They include both series even if one is hidden using the legend.
 
+The light gray shading marks night, using `sun.sun` for the next sunrise and sunset. Adjacent days reuse those times approximately. To disable the shading, replace `sun.sun` with an empty string in each `sunEntity` declaration; to use another compatible entity, replace it with that entity ID. All declarations must use the same value. If the entity or its next sunrise or sunset is unavailable, the shading is hidden.
+
 The history chart uses Recorder's long-term daily minimum, mean and maximum statistics for the schedule sensor. Today's values cover only the data recorded so far. The chart only shows statistics recorded since the sensor was available; it does not fetch earlier prices from ENTSO-E. Missing data can leave gaps, and the daily statistics do not show when each extreme occurred.
 
 ```yaml
@@ -150,19 +152,31 @@ cards:
             },
           }));
         ]]]
-      xaxis:
-      - x: '[[[ const schedule = states[''sensor.entso_e_energy_price_schedule'']; const midnight = new Date();
-          midnight.setHours(24, 0, 0, 0); return midnight.getTime(); ]]]'
-        borderColor: '#b7bec7'
-        strokeDashArray: 3
-        label:
-          text: Jutro
-          offsetX: 14
-          borderColor: var(--card-background-color)
-          borderWidth: 2
-          style:
-            color: '#ff9800'
-            background: '#e5e7eb'
+      xaxis: |-
+        [[[
+          const sunEntity = 'sun.sun'; // Leave empty to disable night shading.
+          const sun = states[sunEntity]?.attributes;
+          const sunset = new Date(sun?.next_setting);
+          const sunrise = new Date(sun?.next_rising);
+          const ranges = [];
+          if (Number.isFinite(sunset.getTime()) && Number.isFinite(sunrise.getTime())) {
+            // Reuse the next event times approximately on neighbouring days.
+            if (sunrise <= sunset) sunrise.setDate(sunrise.getDate() + 1);
+            for (const offset of [-1, 0, 1]) {
+              const start = new Date(sunset), end = new Date(sunrise);
+              start.setDate(start.getDate() + offset);
+              end.setDate(end.getDate() + offset);
+              ranges.push({ x: start.getTime(), x2: end.getTime(),
+                fillColor: '#e1e4e9', opacity: 0.25, borderColor: 'transparent' });
+            }
+          }
+          const midnight = new Date();
+          midnight.setHours(24, 0, 0, 0);
+          ranges.push({ x: midnight.getTime(), borderColor: '#b7bec7', strokeDashArray: 3,
+            label: { text: 'Jutro', offsetX: 14, borderColor: 'var(--card-background-color)',
+              borderWidth: 2, style: { color: '#ff9800', background: '#e5e7eb' } } });
+          return ranges;
+        ]]]
   all_series_config:
     type: line
     curve: stepline
@@ -338,6 +352,18 @@ The suite covers A03 gaps and repeated prices, local delivery days including day
 For an optional live smoke test, provide a valid token through the local `ENTSOE_API_KEY` environment variable and run `python -m pytest -m integration tests/test_entsoe_api_integration.py`. This contacts ENTSO-E for the Polish zone. The larger suite in `tests/test_entsoe_api_live.py` queries every listed zone and depends on its data being available.
 
 After installing the new integration on a test HA instance, open the device under **Settings → Devices & services → ENTSO-E Energy Prices** and identify its schedule entity. Check that the dashboard shows the same unit and current price, that the first and last published intervals match the ENTSO-E delivery day, and that tomorrow appears only when published. For the Polish chart, set the HA and browser timezones to Europe/Warsaw when checking daylight saving time. Verify that brief loss of connectivity keeps a valid interval visible with a download error, and that actual gaps remain empty. Compare a negative price against the source rather than relying on the shape of the chart alone.
+
+## Preparing an update
+
+Prepare every integration update as a coherent release so that HACS can detect it and users can understand what changed:
+
+1. Review the complete changes since the previous published release, including changes in both repositories. Keep `custom_components/entsoe_qh` identical in this repository and the `ha-config` copy. Check Home Assistant compatibility, migration of existing installations, and changes to entities, attributes or dashboard examples.
+2. Select a new version and set the same version in `custom_components/entsoe_qh/manifest.json` and the new entry in `CHANGELOG.md`. Replace an `unreleased` heading when releasing; keep existing release history. Explain user-visible changes, fixes, breaking changes, required migration steps, and compatibility requirements where applicable. Include the whole release, not just the last iteration.
+3. Run the relevant offline tests described above and the applicable integration and Home Assistant validation checks. Report skipped checks and their limits. Verify the committed release content contains the integration directory, manifest and documentation, without secrets or generated files.
+4. Prepare a GitHub Release for the exact commit to publish, using a version tag matching the manifest and changelog. Include clear release notes based on the complete changelog entry, particularly upgrade and breaking-change instructions. A Git tag alone is not a GitHub Release. The repository owner performs Git commits, tags, pushes and release publication.
+5. After publication, confirm that HACS sees the intended release and version. Install it on a test Home Assistant instance when available, restart Home Assistant as needed, and confirm the integration loads, existing configuration and entities remain available, and prices update. Distinguish a verified installation from a release that has only been prepared or published.
+
+HACS can also follow the default branch and display a short commit ID when there are no GitHub releases. Published releases provide named versions and release notes; creating a release may change what HACS offers as the latest version. Check the installed version and release selection before switching an existing installation. See the [HACS integration publishing requirements](https://hacs.xyz/docs/publish/integration/) and [versioning rules](https://hacs.xyz/docs/publish/start/#versions).
 
 ## License
 
