@@ -34,11 +34,13 @@ The bulk schedule is excluded from Recorder. Existing 15-, 30- and 60-minute pri
 
 ## Dashboard example
 
-This example reproduces the Climate dashboard's Polish-language status and two-day chart. Install [ApexCharts Card](https://github.com/RomRider/apexcharts-card) 3.0, [stack-in-card](https://github.com/custom-cards/stack-in-card), and [card-mod](https://github.com/thomasloven/lovelace-card-mod) with HACS and add their dashboard resources. Add the YAML below to a dashboard using the card editor's **Show code editor**. Replace every occurrence of `sensor.entso_e_energy_price_schedule` with your actual schedule entity ID.
+This example reproduces the Climate dashboard's Polish-language status, two-day chart, and 90-day history chart. Install [ApexCharts Card](https://github.com/RomRider/apexcharts-card) 3.0, [stack-in-card](https://github.com/custom-cards/stack-in-card), and [card-mod](https://github.com/thomasloven/lovelace-card-mod) with HACS and add their dashboard resources. Add the YAML below to a dashboard using the card editor's **Show code editor**. Replace every occurrence of `sensor.entso_e_energy_price_schedule` with your actual schedule entity ID.
 
 Set the Home Assistant and browser timezones to the market timezone (for Poland, `Europe/Warsaw`); the two-day axis starts at local midnight. The chart uses the entity's configured currency and unit, supports negative prices, and leaves gaps where prices are missing. The status card distinguishes unpublished tomorrow prices from download failures. Labels are in Polish and can be translated.
 
 The vertical marker separates tomorrow from today. The green and red labels mark the lowest and highest available prices across both days, rounded to two decimal places. They include both series even if one is hidden using the legend.
+
+The history chart uses Recorder's long-term daily minimum, mean and maximum statistics for the schedule sensor. Today's values cover only the data recorded so far. The chart only shows statistics recorded since the sensor was available; it does not fetch earlier prices from ENTSO-E. Missing data can leave gaps, and the daily statistics do not show when each extreme occurred.
 
 ```yaml
 type: custom:stack-in-card
@@ -239,6 +241,87 @@ cards:
         }
       }
       return points;
+- type: heading
+  heading: Historia cen · ostatnie 90 dni
+  card_mod:
+    style: |-
+      ha-card {
+        border: 0;
+        box-sizing: border-box;
+        padding-inline: 20px !important;
+      }
+      ha-card > .container {
+        gap: 8px;
+        padding: 16px 0 4px !important;
+      }
+      .container .content:not(:only-child) {
+        flex: 1 1 auto;
+        max-width: none;
+        min-width: 0;
+      }
+      .content.title {
+        font-size: 18px;
+      }
+      .badges {
+        flex: 0 0 auto;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--primary-text-color) 7%, transparent);
+      }
+      .badges-row {
+        font-size: 13px;
+      }
+- type: custom:apexcharts-card
+  graph_span: 90d
+  locale: pl
+  header:
+    show: false
+  series:
+  - entity: sensor.entso_e_energy_price_schedule
+    name: Minimum
+    color: '#176b3a'
+    stroke_width: 2
+    statistics:
+      type: min
+      period: day
+      align: start
+    extend_to: false
+    float_precision: 3
+    show:
+      legend_value: false
+  - entity: sensor.entso_e_energy_price_schedule
+    name: Średnia
+    color: '#5078d7'
+    stroke_width: 3
+    statistics:
+      type: mean
+      period: day
+      align: start
+    extend_to: false
+    float_precision: 3
+    show:
+      legend_value: false
+  - entity: sensor.entso_e_energy_price_schedule
+    name: Maksimum
+    color: '#9b1c1c'
+    stroke_width: 2
+    statistics:
+      type: max
+      period: day
+      align: start
+    extend_to: false
+    float_precision: 3
+    show:
+      legend_value: false
+  yaxis:
+  - min: '|-0.01|'
+    max: '|+0.01|'
+    decimals: 3
+  apex_config:
+    markers:
+      size: 3
+    legend:
+      show: true
 ```
 
 ## How to test
