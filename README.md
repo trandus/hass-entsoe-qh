@@ -154,24 +154,29 @@ cards:
         ]]]
       xaxis: |-
         [[[
-          const sunEntity = 'sun.sun'; // Leave empty to disable night shading.
-          const sun = states[sunEntity]?.attributes;
-          const sunset = new Date(sun?.next_setting);
-          const sunrise = new Date(sun?.next_rising);
+          const graphStart = new Date();
+          graphStart.setHours(0, 0, 0, 0);
+          const graphEnd = new Date(graphStart);
+          graphEnd.setDate(graphEnd.getDate() + 2);
+          graphEnd.setMilliseconds(graphEnd.getMilliseconds() - 1);
+          const sun = states['sun.sun']?.attributes;
+          const sunset = sun?.next_setting ? new Date(sun.next_setting) : new Date(NaN);
+          const sunrise = sun?.next_rising ? new Date(sun.next_rising) : new Date(NaN);
           const ranges = [];
           if (Number.isFinite(sunset.getTime()) && Number.isFinite(sunrise.getTime())) {
-            // Reuse the next event times approximately on neighbouring days.
+            // Approximate neighbouring nights using the next sunset and sunrise.
             if (sunrise <= sunset) sunrise.setDate(sunrise.getDate() + 1);
-            for (const offset of [-2, -1, 0, 1]) {
+            for (const offset of [-3, -2, -1, 0, 1]) {
               const start = new Date(sunset), end = new Date(sunrise);
               start.setDate(start.getDate() + offset);
               end.setDate(end.getDate() + offset);
-              ranges.push({ x: start.getTime(), x2: end.getTime(),
+              const x = start.getTime(), x2 = end.getTime();
+              if (x2 > graphStart.getTime() && x < graphEnd.getTime()) ranges.push({ x, x2,
                 fillColor: '#e1e4e9', opacity: 0.25, borderColor: 'transparent' });
             }
           }
-          const midnight = new Date();
-          midnight.setHours(24, 0, 0, 0);
+          const midnight = new Date(graphStart);
+          midnight.setDate(midnight.getDate() + 1);
           ranges.push({ x: midnight.getTime(), borderColor: '#b7bec7', strokeDashArray: 3,
             label: { text: 'Jutro', offsetX: 14, borderColor: 'var(--card-background-color)',
               borderWidth: 2, style: { color: '#ff9800', background: '#e5e7eb' } } });
