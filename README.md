@@ -54,28 +54,27 @@ cards:
     {% set fetch = state_attr(source, 'fetch_status') %}
     {% set success = as_datetime(state_attr(source, 'last_success'), none) %}
     **Cena bieżąca:** {% if is_number(price) and unit %}{{ price }} {{ unit }}{% else %}brak danych{% endif %}
-
     {% if fetch == 'auth_error' %}
-    ENTSO-E odrzuciło dane logowania.
+    <br>ENTSO-E odrzuciło dane logowania.
     {% elif fetch == 'rate_limited' %}
-    ENTSO-E ograniczyło liczbę zapytań.
+    <br>ENTSO-E ograniczyło liczbę zapytań.
     {% elif fetch == 'error' %}
-    Nie udało się odświeżyć cen z ENTSO-E.
+    <br>Nie udało się odświeżyć cen z ENTSO-E.
     {% elif fetch == 'no_data' %}
-    ENTSO-E nie zwróciło cen przy ostatnim pobraniu.
+    <br>ENTSO-E nie zwróciło cen przy ostatnim pobraniu.
     {% endif %}
     {% if days.get('today', {}).get('status') == 'partial' %}
-    Dziś dostępna jest tylko część cen.
+    <br>Dziś dostępna jest tylko część cen.
     {% elif days.get('today', {}).get('status') == 'no_data' %}
-    Brak cen na dziś.
+    <br>Brak cen na dziś.
     {% endif %}
     {% if days.get('tomorrow', {}).get('status') == 'partial' %}
-    Jutro dostępna jest tylko część cen.
+    <br>Jutro dostępna jest tylko część cen.
     {% elif days.get('tomorrow', {}).get('status') == 'no_data' %}
-    {% if fetch == 'ok' %}Jutrzejsze ceny nie zostały jeszcze opublikowane.{% else %}Brak cen na jutro.{% endif %}
+    <br>{% if fetch == 'ok' %}Jutrzejsze ceny nie zostały jeszcze opublikowane.{% else %}Brak cen na jutro.{% endif %}
     {% endif %}
     {% if success %}
-    Ostatnie udane pobranie: {{ as_local(success).strftime('%d.%m.%Y %H:%M') }}.
+    <br>Ostatnie udane pobranie: {{ as_local(success).strftime('%d.%m.%Y %H:%M') }}.
     {% endif %}
 - type: custom:apexcharts-card
   header:
